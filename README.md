@@ -197,6 +197,6 @@ Aplicação original: [fams/guess_game](https://github.com/fams/guess_game). O R
 
 ## Resultados verificados
 
-Em 30/11/2026, a stack foi construída e executada no Docker Engine 29.6.1 com Docker Compose 5.1.4. Foram verificados: configuração válida, builds completos, quatro containers saudáveis, frontend e asset JavaScript com HTTP 200, fluxo completo do jogo pela API e pelo navegador, round robin entre os dois backends, reinício automático de backend/NGINX/PostgreSQL e persistência após `docker compose down` seguido de nova subida. Os dois testes unitários originais também passaram.
+Em 30/11/2026, a stack foi construída e executada no Docker Engine 29.6.1 com Docker Compose 5.1.4. Foram verificados: configuração válida, builds completos, quatro containers saudáveis, frontend e asset JavaScript com HTTP 200, fluxo completo do jogo pela API e pelo navegador, round robin entre os dois backends, reinício automático de backend/NGINX/PostgreSQL e persistência após `docker compose down` seguido de nova subida. Os dois testes unitários originais também passaram. Um clone isolado do commit local foi construído do zero, iniciado na porta 8081, testado com um jogo completo e removido ao final.
 
 Consulte [AUDITORIA_FINAL.md](AUDITORIA_FINAL.md) para a matriz de requisitos, evidências e limitações observadas.

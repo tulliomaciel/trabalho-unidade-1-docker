@@ -21,6 +21,7 @@ Data da execução: 30/11/2026. Ambiente: Windows, Docker Engine 29.6.1 e Docker
 | Testes originais | `tests/test_app.py` preservado | `2 passed in 0.70s` em container descartável | Atendido |
 | URL informada | Porta configurável com padrão 8080 | `http://localhost:8080` respondeu HTTP 200 | Atendido |
 | Documentação | `README.md` | Arquitetura, execução, manutenção, testes e atualização documentados | Atendido |
+| Reprodução limpa | Clone isolado do commit `2d9497d` | Build, HTTP 200 e jogo `Correct` na porta 8081 | Atendido |
 
 ## Testes realizados
 
@@ -36,6 +37,7 @@ Data da execução: 30/11/2026. Ambiente: Windows, Docker Engine 29.6.1 e Docker
 10. Persistência: o mesmo jogo continuou disponível após remover e recriar containers e redes, sem remover o volume.
 11. Testes unitários originais: 2 aprovados.
 12. Auditoria dos fontes: somente `.gitignore` e `README.md` diferem entre os arquivos originais rastreados.
+13. Reprodução limpa: clone isolado do commit local, build completo e fluxo de jogo aprovado; stack e volume temporários removidos ao final.
 
 ## Limitações observadas
 
