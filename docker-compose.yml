@@ -1,0 +1,101 @@
+name: guess-game
+
+x-backend: &backend
+  image: ${BACKEND_IMAGE:-guess-game-backend:1.0.0}
+  build:
+    context: .
+    dockerfile: Dockerfile.backend
+    args:
+      PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12.7-slim}
+  environment:
+    FLASK_DB_TYPE: postgres
+    FLASK_DB_HOST: postgres
+    FLASK_DB_PORT: "5432"
+    FLASK_DB_NAME: ${POSTGRES_DB:-guess_game}
+    FLASK_DB_USER: ${POSTGRES_USER:-guess_game}
+    FLASK_DB_PASSWORD: ${POSTGRES_PASSWORD:-guess_game_password}
+  expose:
+    - "5000"
+  init: true
+  restart: unless-stopped
+  networks:
+    - backend
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)
+    interval: 10s
+    timeout: 3s
+    start_period: 10s
+    retries: 5
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16.6-alpine}
+    init: true
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-guess_game}
+      POSTGRES_USER: ${POSTGRES_USER:-guess_game}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-guess_game_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  backend1:
+    <<: *backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend2:
+    <<: *backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend1:
+        condition: service_healthy
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-guess-game-frontend:1.0.0}
+    init: true
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:18.20.4-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.27.3-alpine}
+        REACT_APP_BACKEND_URL: ""
+    ports:
+      - "${APP_PORT:-8080}:80"
+    restart: unless-stopped
+    networks:
+      - frontend
+      - backend
+    depends_on:
+      backend1:
+        condition: service_healthy
+      backend2:
+        condition: service_healthy
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres_data:
+    name: ${POSTGRES_VOLUME:-guess-game-postgres-data}
