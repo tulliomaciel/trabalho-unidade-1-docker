@@ -38,6 +38,7 @@ O frontend usa uma URL de API vazia no momento do build. Assim, o navegador cham
 - O volume nomeado `guess-game-postgres-data` mantém os dados mesmo após recriar os containers.
 - Todos os serviços usam `init: true` e `restart: unless-stopped`. O init encaminha sinais e coleta processos filhos; uma interrupção manual permanece parada, enquanto uma falha do processo da aplicação provoca reinício automático.
 - Os healthchecks coordenam a ordem de inicialização. `backend2` aguarda `backend1` ficar saudável, evitando que duas instâncias tentem criar a tabela simultaneamente na primeira execução.
+- O entrypoint dos backends monitora a identidade do processo PostgreSQL por `pg_postmaster_start_time()`. Se o banco ficar indisponível ou reiniciar, cada backend encerra o Flask e sai com erro; a política de reinício recria a conexão automaticamente, sem modificar a aplicação.
 - O NGINX marca temporariamente uma instância com falha e encaminha requisições futuras à instância disponível. Isso não torna o PostgreSQL altamente disponível: há apenas uma instância do banco.
 - Todas as imagens têm versões padrão explícitas, sem a tag `latest`.
 
@@ -108,7 +109,7 @@ Depois de alterar somente a infraestrutura ou receber uma nova versão do backen
 ```powershell
 $env:BACKEND_IMAGE = "guess-game-backend:1.1.0"
 docker compose build backend1
-docker compose up -d --no-deps backend1 backend2
+docker compose up -d --no-deps --force-recreate backend1 backend2
 ```
 
 Trocar apenas o texto da tag não altera o conteúdo; para código local é necessário executar `docker compose build`. Se a variável apontar para uma imagem previamente publicada em um registro, use `docker compose pull backend1 backend2` antes de recriar os serviços.
@@ -118,7 +119,7 @@ Trocar apenas o texto da tag não altera o conteúdo; para código local é nece
 ```powershell
 $env:FRONTEND_IMAGE = "guess-game-frontend:1.1.0"
 docker compose build frontend
-docker compose up -d --no-deps frontend
+docker compose up -d --no-deps --force-recreate frontend
 ```
 
 A imagem final do frontend inclui o build React e o NGINX. Alterações em qualquer um deles exigem reconstruir essa imagem.
@@ -130,11 +131,10 @@ As imagens-base também são parametrizadas: `PYTHON_IMAGE`, `NODE_IMAGE`, `NGIN
 ```powershell
 $env:POSTGRES_IMAGE = "postgres:16.7-alpine"
 docker compose pull postgres
-docker compose up -d postgres
-docker compose up -d backend1 backend2 frontend
+docker compose up -d --no-deps --force-recreate postgres
 ```
 
-Antes de qualquer atualização, faça backup dos dados. Uma mudança de versão principal do PostgreSQL não é feita somente trocando a tag: requer procedimento de migração, como dump/restore ou `pg_upgrade`, conforme a documentação oficial da versão escolhida.
+Após a recriação do PostgreSQL, o watchdog detecta a nova identidade do banco e reinicia automaticamente os dois backends para renovar as conexões. O frontend não precisa ser recriado. Antes de qualquer atualização, faça backup dos dados. Uma mudança de versão principal do PostgreSQL não é feita somente trocando a tag: requer procedimento de migração, como dump/restore ou `pg_upgrade`, conforme a documentação oficial da versão escolhida.
 
 ## Validação e reprodução dos testes
 
@@ -177,12 +177,21 @@ docker compose down
 docker compose up -d
 ```
 
+Para verificar a recuperação após uma falha real do PostgreSQL, encerre o processo do banco (não use `docker stop`) e acompanhe os contadores de reinício. O banco e os dois backends devem reiniciar; o jogo salvo deve voltar a responder sem intervenção:
+
+```bash
+docker compose exec postgres sh -c 'for f in /proc/[0-9]*/cmdline; do cmd=$(tr "\000" " " < "$f"); if [ "$cmd" = "postgres " ]; then pid=${f#/proc/}; pid=${pid%/cmdline}; kill -9 "$pid"; fi; done'
+docker compose ps
+docker compose logs postgres backend1 backend2
+```
+
 ## Estrutura relevante
 
 ```text
 .
 ├── Dockerfile.backend
 ├── docker-compose.yml
+├── docker/backend-entrypoint.sh
 ├── nginx/default.conf
 ├── frontend/Dockerfile
 ├── frontend/src/          # fonte original React
@@ -197,6 +206,6 @@ Aplicação original: [fams/guess_game](https://github.com/fams/guess_game). O R
 
 ## Resultados verificados
 
-Em 30/11/2026, a stack foi construída e executada no Docker Engine 29.6.1 com Docker Compose 5.1.4. Foram verificados: configuração válida, builds completos, quatro containers saudáveis, frontend e asset JavaScript com HTTP 200, fluxo completo do jogo pela API e pelo navegador, round robin entre os dois backends, reinício automático de backend/NGINX/PostgreSQL e persistência após `docker compose down` seguido de nova subida. Os dois testes unitários originais também passaram. Um clone isolado do commit local foi construído do zero, iniciado na porta 8081, testado com um jogo completo e removido ao final.
+Em 01/12/2026, a stack foi construída e executada no Docker Engine 29.6.1 com Docker Compose 5.1.4. Foram verificados: configuração válida, builds completos, quatro containers saudáveis, frontend e asset JavaScript com HTTP 200, fluxo completo do jogo pela API e pelo navegador, round robin entre os dois backends, reinício automático de backend/NGINX/PostgreSQL e persistência após `docker compose down` seguido de nova subida. Uma falha controlada do PostgreSQL incrementou seu contador de reinício e os contadores dos dois backends; sem nenhum comando manual, o jogo persistido voltou a responder `Correct`. Os dois testes unitários originais também passaram. Um clone isolado do commit local foi construído do zero, iniciado na porta 8081, testado com um jogo completo e removido ao final.
 
-Consulte [AUDITORIA_FINAL.md](AUDITORIA_FINAL.md) para a matriz de requisitos, evidências e limitações observadas.
+As evidências detalhadas da auditoria foram mantidas como relatório local de validação e não integram a entrega pública, evitando arquivos acadêmicos redundantes no repositório.

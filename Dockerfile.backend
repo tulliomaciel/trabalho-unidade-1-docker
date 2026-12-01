@@ -13,7 +13,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY run.py ./
 COPY guess ./guess
 COPY repository ./repository
+COPY docker/backend-entrypoint.sh /usr/local/bin/backend-entrypoint
+RUN chmod +x /usr/local/bin/backend-entrypoint
 
 EXPOSE 5000
 
+ENTRYPOINT ["/usr/local/bin/backend-entrypoint"]
 CMD ["flask", "--app", "run.py", "run", "--host=0.0.0.0", "--port=5000"]
