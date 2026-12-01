@@ -14,8 +14,6 @@ x-backend: &backend
     FLASK_DB_NAME: ${POSTGRES_DB:-guess_game}
     FLASK_DB_USER: ${POSTGRES_USER:-guess_game}
     FLASK_DB_PASSWORD: ${POSTGRES_PASSWORD:-guess_game_password}
-    DB_WATCH_INTERVAL: "3"
-    DB_WATCH_FAILURES: "2"
   expose:
     - "5000"
   init: true
